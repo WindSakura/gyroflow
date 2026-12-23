@@ -11,7 +11,7 @@ path = "lib.rs"
 
 [dependencies]
 #telemetry-parser = { path = "../../../telemetry-parser" }
-telemetry-parser = { git = "https://github.com/AdrianEddy/telemetry-parser.git", rev = "8b3a550" }
+telemetry-parser = { git = "https://github.com/WindSakura/telemetry-parser.git", rev = "dd8f12b7ab433fe739562010408a42086afe27f5" }
 #ahrs = { version = "0.5.0", features = ["field_access"] }
 ahrs = { version = "0.8", features = ["field_access"] }
 
