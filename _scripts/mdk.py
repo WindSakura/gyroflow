@@ -346,7 +346,7 @@ def msvc_env():
                          "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
                         check=True, capture_output=True, text=True).stdout.strip()
     bat = os.path.join(vs, r"VC\Auxiliary\Build\vcvars64.bat")
-    out = subprocess.run(f'cmd /s /c ""{bat}" >nul && set"', check=True, capture_output=True, text=True).stdout
+    out = subprocess.run(f'cmd /s /c ""{bat}" >nul && set"', check=True, capture_output=True).stdout.decode("mbcs", errors="replace")
     return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 
 
