@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        targets: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'macos' && fromJSON('[{"os":"macos-14","type":"macos"}]') || (github.event_name == 'workflow_dispatch' && inputs.target == 'all') && fromJSON('[{"os":"ubuntu-latest","type":"linux"},{"os":"macos-14","type":"macos"},{"os":"macos-26","type":"macstore"},{"os":"windows-2022","type":"windows"},{"os":"windows-2022","type":"windows-arm"},{"os":"macos-26","type":"ios"},{"os":"windows-2022","type":"android"}]') || fromJSON('[{"os":"ubuntu-latest","type":"linux"},{"os":"macos-14","type":"macos"},{"os":"windows-2022","type":"windows"},{"os":"windows-2022","type":"windows-arm"}]') }}
+        targets: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'macos' && fromJSON('[{"os":"macos-15","type":"macos"}]') || (github.event_name == 'workflow_dispatch' && inputs.target == 'all') && fromJSON('[{"os":"ubuntu-latest","type":"linux"},{"os":"macos-15","type":"macos"},{"os":"macos-26","type":"macstore"},{"os":"windows-2022","type":"windows"},{"os":"windows-2022","type":"windows-arm"},{"os":"macos-26","type":"ios"},{"os":"windows-2022","type":"android"}]') || fromJSON('[{"os":"ubuntu-latest","type":"linux"},{"os":"macos-15","type":"macos"},{"os":"windows-2022","type":"windows"},{"os":"windows-2022","type":"windows-arm"}]') }}
     name: Gyroflow for ${{ matrix.targets.type }}
     runs-on: ${{ matrix.targets.os }}
     env:
@@ -96,7 +96,7 @@ jobs:
           rm -r -force ${{ github.workspace }}/target/release/build/qml-video-rs* -ErrorAction SilentlyContinue
 
       - name: Install Mac certificates
-        if: ${{ (matrix.targets.os == 'macos-14' || matrix.targets.os == 'macos-15' || matrix.targets.os == 'macos-26') && env.HAS_MACOS_CERTS == 'true' }}
+        if: ${{ (matrix.targets.os == 'macos-15' || matrix.targets.os == 'macos-26') && env.HAS_MACOS_CERTS == 'true' }}
         uses: apple-actions/import-codesign-certs@v3
         with:
           p12-file-base64: ${{ secrets.MACOS_CERTIFICATES }}
