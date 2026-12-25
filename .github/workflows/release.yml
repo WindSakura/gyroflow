@@ -4,26 +4,29 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      target:
+        description: "Manual build target"
+        required: true
+        default: macos
+        type: choice
+        options:
+          - macos
+          - all
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        targets: [
-          { os: ubuntu-latest, type: linux },
-          { os: macos-15,      type: macos },
-          { os: macos-26,      type: macstore },
-          { os: windows-2022,  type: windows },
-          { os: windows-2022,  type: windows-arm },
-          { os: macos-26,      type: ios },
-          { os: windows-2022,  type: android }
-        ]
+        targets: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'macos' && fromJSON('[{"os":"macos-15","type":"macos"}]') || fromJSON('[{"os":"ubuntu-latest","type":"linux"},{"os":"macos-15","type":"macos"},{"os":"macos-26","type":"macstore"},{"os":"windows-2022","type":"windows"},{"os":"windows-2022","type":"windows-arm"},{"os":"macos-26","type":"ios"},{"os":"windows-2022","type":"android"}]') }}
     name: Gyroflow for ${{ matrix.targets.type }}
     runs-on: ${{ matrix.targets.os }}
     env:
       BUILD_APP_STORE_BUNDLE: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
       IS_MANUAL_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
+      HAS_MACOS_CERTS: ${{ secrets.MACOS_CERTIFICATES != '' }}
+      HAS_MACOS_NOTARY: ${{ secrets.MACOS_ACCOUNT_USER != '' && secrets.MACOS_ACCOUNT_PASS != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust
@@ -90,7 +93,7 @@ jobs:
           rm -r -force ${{ github.workspace }}/target/release/build/qml-video-rs* -ErrorAction SilentlyContinue
 
       - name: Install Mac certificates
-        if: ${{ matrix.targets.os == 'macos-13' || matrix.targets.os == 'macos-15' || matrix.targets.os == 'macos-15' || matrix.targets.os == 'macos-26' }}
+        if: ${{ (matrix.targets.os == 'macos-15' || matrix.targets.os == 'macos-26') && env.HAS_MACOS_CERTS == 'true' }}
         uses: apple-actions/import-codesign-certs@v3
         with:
           p12-file-base64: ${{ secrets.MACOS_CERTIFICATES }}
@@ -135,8 +138,10 @@ jobs:
           sudo pfctl -E
           just install-deps
           just deploy universal
+          if [ "${{ env.HAS_MACOS_NOTARY }}" = "true" ]; then
           xcrun notarytool submit --wait --apple-id ${{ secrets.MACOS_ACCOUNT_USER }} --team-id ${{ secrets.MACOS_TEAM }} --password ${{ secrets.MACOS_ACCOUNT_PASS }} ${{ github.workspace }}/_deployment/_binaries/Gyroflow-mac-universal.dmg
           xcrun stapler staple --verbose ${{ github.workspace }}/_deployment/_binaries/Gyroflow-mac-universal.dmg
+          fi
 
       - name: Build Gyroflow (macOS App Store)
         if: ${{ matrix.targets.type == 'macstore' && (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') }}
@@ -237,6 +242,9 @@ jobs:
     name: Create GitHub release
     needs: build
     runs-on: macos-15
+    env:
+      HAS_MACOS_NOTARY: ${{ secrets.MACOS_ACCOUNT_USER != '' && secrets.MACOS_ACCOUNT_PASS != '' }}
+      HAS_GOOGLE_PLAY: ${{ secrets.ANDROID_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - name: Download artifacts
         uses: actions/download-artifact@v4
@@ -250,14 +258,14 @@ jobs:
         run: rm -rf ./Gyroflow-debug-symbols*
 
       - name: Upload to App Store
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        if: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && env.HAS_MACOS_NOTARY == 'true' }}
         run: |
           xcrun altool --upload-app -f ./Gyroflow-ios/Gyroflow.ipa -t iOS -u ${{ secrets.MACOS_ACCOUNT_USER }} -p ${{ secrets.MACOS_ACCOUNT_PASS }}
           xcrun altool --upload-app -f ./Gyroflow-macstore/Gyroflow.pkg -t macos -u ${{ secrets.MACOS_ACCOUNT_USER }} -p ${{ secrets.MACOS_ACCOUNT_PASS }}
 
       - name: Upload to Google Play
         uses: r0adkll/upload-google-play@v1
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        if: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && env.HAS_GOOGLE_PLAY == 'true' }}
         with:
           serviceAccountJsonPlainText: ${{ secrets.ANDROID_SERVICE_ACCOUNT_JSON }}
           packageName: xyz.gyroflow
