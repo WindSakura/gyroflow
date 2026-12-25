@@ -8,9 +8,10 @@ on:
       target:
         description: "Manual build target"
         required: true
-        default: macos
+        default: desktop
         type: choice
         options:
+          - desktop
           - macos
           - all
 
@@ -19,14 +20,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        targets: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'macos' && fromJSON('[{"os":"macos-15","type":"macos"}]') || fromJSON('[{"os":"ubuntu-latest","type":"linux"},{"os":"macos-15","type":"macos"},{"os":"macos-26","type":"macstore"},{"os":"windows-2022","type":"windows"},{"os":"windows-2022","type":"windows-arm"},{"os":"macos-26","type":"ios"},{"os":"windows-2022","type":"android"}]') }}
+        targets: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'macos' && fromJSON('[{"os":"macos-14","type":"macos"}]') || (github.event_name == 'workflow_dispatch' && inputs.target == 'all') && fromJSON('[{"os":"ubuntu-latest","type":"linux"},{"os":"macos-14","type":"macos"},{"os":"macos-26","type":"macstore"},{"os":"windows-2022","type":"windows"},{"os":"windows-2022","type":"windows-arm"},{"os":"macos-26","type":"ios"},{"os":"windows-2022","type":"android"}]') || fromJSON('[{"os":"ubuntu-latest","type":"linux"},{"os":"macos-14","type":"macos"},{"os":"windows-2022","type":"windows"},{"os":"windows-2022","type":"windows-arm"}]') }}
     name: Gyroflow for ${{ matrix.targets.type }}
     runs-on: ${{ matrix.targets.os }}
     env:
-      BUILD_APP_STORE_BUNDLE: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}
+      BUILD_APP_STORE_BUNDLE: ${{ startsWith(github.ref, 'refs/tags/') && secrets.MS_STORE_SIGNING_KEY != '' }}
       IS_MANUAL_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
       HAS_MACOS_CERTS: ${{ secrets.MACOS_CERTIFICATES != '' }}
       HAS_MACOS_NOTARY: ${{ secrets.MACOS_ACCOUNT_USER != '' && secrets.MACOS_ACCOUNT_PASS != '' }}
+      HAS_MS_STORE_SIGNING: ${{ secrets.MS_STORE_SIGNING_KEY != '' }}
+      HAS_ANDROID_KEYSTORE: ${{ secrets.ANDROID_RELEASE_KEYSTORE != '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Install Rust
@@ -93,7 +96,7 @@ jobs:
           rm -r -force ${{ github.workspace }}/target/release/build/qml-video-rs* -ErrorAction SilentlyContinue
 
       - name: Install Mac certificates
-        if: ${{ (matrix.targets.os == 'macos-15' || matrix.targets.os == 'macos-26') && env.HAS_MACOS_CERTS == 'true' }}
+        if: ${{ (matrix.targets.os == 'macos-14' || matrix.targets.os == 'macos-15' || matrix.targets.os == 'macos-26') && env.HAS_MACOS_CERTS == 'true' }}
         uses: apple-actions/import-codesign-certs@v3
         with:
           p12-file-base64: ${{ secrets.MACOS_CERTIFICATES }}
@@ -120,7 +123,7 @@ jobs:
           api-private-key: ${{ secrets.MACOS_ITCONNECT_KEY }}
 
       - name: Save keystore to file
-        if: ${{ matrix.targets.os == 'windows-2022' }}
+        if: ${{ matrix.targets.os == 'windows-2022' && env.HAS_MS_STORE_SIGNING == 'true' && env.HAS_ANDROID_KEYSTORE == 'true' }}
         run: |
           echo "${{ secrets.ANDROID_RELEASE_KEYSTORE }}" > ${{ github.workspace }}/android_release.keystore.b64
           echo "${{ secrets.MS_STORE_SIGNING_KEY }}" > ${{ github.workspace }}/_deployment/windows/msix_signing_key.pfx.b64
@@ -283,7 +286,6 @@ jobs:
             ./Gyroflow-macos/Gyroflow-mac-universal.dmg
             ./Gyroflow-linux/Gyroflow-linux64.AppImage
             ./Gyroflow-linux/Gyroflow-linux64.tar.gz
-            ./Gyroflow-android/Gyroflow.apk
   winget_release:
     name: Publish to WinGet
     needs: github_release
